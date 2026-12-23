@@ -135,6 +135,9 @@ _BASE_CSS = """
   .block-container { padding-left: 1rem; padding-right: 1rem; }
   [class*="st-key-grid_"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
   [class*="st-key-card_"] { padding: .85rem; }
+  .st-key-topbar { gap: .4rem; }
+  .st-key-topbar button { padding-left: .6rem; padding-right: .6rem; }
+  .st-key-topbar [data-testid="stIconMaterial"] { display: none; }
   .st-key-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-testid="stFileUploaderDropzone"] { min-height: 160px; }
 }
@@ -157,7 +160,7 @@ def go(slug: str | None) -> None:
 
 def topbar() -> None:
     """Home link, Clear all files, Log out."""
-    with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
+    with st.container(key="topbar", horizontal=True, vertical_alignment="center", wrap=False):
         st.button("PDF Toolkit", key="go_home", type="tertiary", on_click=go, args=(None,))
         st.space("stretch")
         st.button("Clear all files", key="clear_all", icon=":material/delete_sweep:",
