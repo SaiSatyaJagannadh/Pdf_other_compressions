@@ -30,11 +30,11 @@ class Tool:
 
 
 TOOLS: tuple[Tool, ...] = (
+    Tool("compress", "Compress PDF", "Make PDFs smaller, or fit them under a size limit.",
+         "compress", GREEN, OPTIMIZE, ("gs",)),
     Tool("merge", "Merge PDF", "Combine several PDFs in the order you want.", "call_merge", ORANGE, ORGANIZE),
     Tool("split", "Split PDF", "Split by ranges, every few pages, or into single pages.",
          "call_split", ORANGE, ORGANIZE),
-    Tool("compress", "Compress PDF", "Make PDFs smaller, or fit them under a size limit.",
-         "compress", GREEN, OPTIMIZE, ("gs",)),
     Tool("pdf_to_word", "PDF to Word", "Turn a PDF into an editable .docx document.", "W", BLUE, CONVERT),
     Tool("pdf_to_powerpoint", "PDF to PowerPoint", "Turn pages into slides with editable text.",
          "P", RUST, CONVERT),

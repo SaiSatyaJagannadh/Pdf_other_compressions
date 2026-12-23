@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from importlib import import_module
 
 import streamlit as st
@@ -23,6 +25,20 @@ def _engine_lock() -> threading.RLock:
     return threading.RLock()
 
 
+@contextmanager
+def _engine_turn() -> Iterator[None]:
+    """Wait for the lock, telling the user why, and stay able to leave the page."""
+    lock = _engine_lock()
+    if not lock.acquire(timeout=0.5):
+        with st.spinner("Someone else's file is being processed. You are next..."):
+            while not lock.acquire(timeout=0.5):
+                st.session_state.get("tool")  # lets Streamlit switch pages while waiting
+    try:
+        yield
+    finally:
+        lock.release()
+
+
 def open_tool(slug: str) -> None:
     """Render one tool. Errors become messages, never a crash."""
     tool = BY_SLUG[slug]
@@ -31,7 +47,7 @@ def open_tool(slug: str) -> None:
         st.error(f"This tool is unavailable. Not installed on this server: {', '.join(lacking)}.")
         return
     try:
-        with _engine_lock():
+        with _engine_turn():
             import_module(tool.path).render()
     except UserError as exc:
         st.error(str(exc))
@@ -44,9 +60,12 @@ auth.require_login()
 auth.watch_idle()
 if "tool" not in st.session_state:  # a shared link such as ?tool=merge
     st.session_state["tool"] = st.query_params.get("tool")
+tracker = st.container(key="tracker")  # first in the page, filled last, when the outcome is known
 ui.topbar()
 if st.session_state["tool"] in BY_SLUG:
     open_tool(st.session_state["tool"])
 else:
     ui.home()
 ui.footer()
+with tracker:
+    ui.track()

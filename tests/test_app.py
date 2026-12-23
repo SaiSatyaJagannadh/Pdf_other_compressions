@@ -271,3 +271,36 @@ def test_shared_link_opens_the_tool():
     at.query_params["tool"] = "split"
     login(at.run())
     assert "<h1>Split PDF</h1>" in "".join(m.value for m in at.markdown)
+
+
+def test_history_gets_the_job_but_never_the_file_name(app, monkeypatch):
+    import activity
+    sent = []
+    monkeypatch.setattr(activity, "track", lambda *args: sent.append(args))
+    open_with(app, "rotate", [("private-name.pdf", make_pdf(1))])
+    assert sent[-1][3] is None
+    result_of(app)
+    done = sent[-1][3]
+    assert done["tool"] == "rotate" and set(done) == {"id", "tool", "note"}
+    assert "private-name" not in str(sent)
+
+
+def test_compress_comes_first():
+    assert TOOLS[0].slug == "compress"
+
+
+def test_a_job_is_killed_when_the_user_leaves(monkeypatch, tmp_path):
+    from utils import system
+
+    class Leave(BaseException):
+        """What Streamlit raises when another page was opened."""
+
+    class State:
+        def get(self, _):
+            raise Leave
+
+    monkeypatch.setattr(system.st, "session_state", State())
+    start = time.monotonic()
+    with pytest.raises(Leave):
+        system.run(["sleep", "20"], tmp_path, 60)
+    assert time.monotonic() - start < 3

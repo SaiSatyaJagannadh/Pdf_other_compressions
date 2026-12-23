@@ -5,7 +5,7 @@ import streamlit as st
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 # Everything not listed here is treated as user data and removed by clear_files().
-_KEEP = {"user", "last_seen", "nonce", "tool"}
+_KEEP = {"user", "last_seen", "nonce", "tool", "sid", "track", "dashboard"}
 
 
 def clear_files() -> None:

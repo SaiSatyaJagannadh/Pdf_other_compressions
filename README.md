@@ -9,6 +9,10 @@ A PDF web app built with Streamlit, with 32 tools: https://dj-pdf-tool-kit.strea
 - **Edit PDF:** Edit PDF, Sign PDF, Watermark, Page numbers, Crop PDF, Fill PDF forms, Edit metadata
 - **PDF Security:** Unlock PDF, Protect PDF, Compare PDF, Redact PDF
 
+The home page shows your most used tools (Compress PDF is always first) and a history of what you did and
+when. The history is kept only in your own browser. It never contains files or file names, and the server
+has no copy, so another browser or device starts empty.
+
 Many tools accept several files at once and return a ZIP. After each result you can continue straight
 to another tool. Every tool has its own link, for example `?tool=merge`.
 
@@ -121,4 +125,5 @@ app.py      login gate and routing        tools/    one module per tool, each wi
 auth.py     login, lockout, timeout       utils/    temp files, Ghostscript, ranges, ZIP, PDF helpers
 ui.py      design, upload, download      tests/    pytest suite
 canvas.py  draw boxes and signatures
+activity.py  most used, history, browser Back button
 ```

@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from uuid import uuid4
 
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
+import activity
 import auth
 from tools import BY_SLUG, CATEGORIES, TOOLS, Tool
 from utils import pdf
@@ -18,6 +20,7 @@ from utils.system import missing
 
 MAX_MB = 200
 MAX_PREVIEWS = 6
+DEFAULT_TOP = ["compress", "merge", "pdf_to_word", "image_to_pdf"]
 CONTINUE = ("compress", "sign", "watermark", "page_numbers", "organize", "protect")
 PRIVACY_NOTE = "Files are processed and deleted immediately. Nothing is stored."
 GENERIC_ERROR = (
@@ -46,6 +49,7 @@ class Result:
     message: str = "Your file is ready."
     warning: str = ""
     preview: bytes | None = None
+    id: str = field(default_factory=lambda: uuid4().hex)  # one history entry per result
 
 
 # ---------------------------------------------------------------- styling
@@ -58,8 +62,14 @@ def _css() -> str:
 
 _BASE_CSS = """
 .block-container { max-width: 1240px; padding-top: 0; padding-bottom: 2rem; }
-[data-testid="stHeader"] { background: transparent; pointer-events: none; }
-[data-testid="stToolbarActions"] { display: none; }
+/* On Streamlit Cloud this header lies on top of the navigation bar and swallows every click. */
+[data-testid="stHeader"] { display: none; }
+/* Its "running" sign is replaced by a loading bar, so a slow page never looks stuck. */
+[data-testid="stApp"][data-test-script-state="running"]::before {
+  content: ""; position: fixed; z-index: 1000001; top: 0; left: 0; height: 3px; width: 35%; background: #D92D20;
+  opacity: 0; animation: loading 1.1s ease-in-out .3s infinite;
+}
+@keyframes loading { from { left: -35%; opacity: 1; } to { left: 100%; opacity: 1; } }
 
 [data-testid="stHeaderActionElements"] { display: none; }
 /* Streamlit 1.69 loses a typed password when Tab moves to its "show password" button, so there is none. */
@@ -92,6 +102,9 @@ _BASE_CSS = """
 .st-key-category button { padding: .35rem 1rem; min-height: 2.2rem; background: #fff; }
 .st-key-category button p { font-weight: 600; font-size: .95rem; }
 .st-key-category button[aria-checked="true"], .st-key-category button[kind="pillsActive"] { background: #2B2C38; border-color: #2B2C38; color: #fff; }
+
+[data-testid="stLayoutWrapper"]:has(> .st-key-tracker) { position: absolute; }
+h2.grid-title { font-size: 1.35rem !important; font-weight: 700; color: #2B2C38; padding: .4rem 0 0; margin: 0; }
 
 /* Home grid */
 .st-key-grid > div { height: 100%; }
@@ -191,10 +204,19 @@ def go(slug: str | None) -> None:
     """Open a tool (or home with None). Leaving a tool always wipes its files."""
     clear_files()
     st.session_state["tool"] = slug
-    if slug:
-        st.query_params["tool"] = slug
-    else:
-        st.query_params.clear()
+
+
+def _open_from_browser(slug: str) -> None:
+    """Same as go(), for names that come from the browser: anything unknown means home."""
+    go(slug if slug in BY_SLUG else None)
+
+
+def track() -> None:
+    """Report the open tool and the finished job to the browser. Call after the page was drawn."""
+    tool, result = st.session_state.get("tool"), st.session_state.get("work_result")
+    tool = tool if tool in BY_SLUG else ""
+    done = {"id": result.id, "tool": tool, "note": result.message} if result and tool else None
+    activity.track(tool, list(BY_SLUG), st.session_state.setdefault("sid", uuid4().hex), done, _open_from_browser)
 
 
 def _nav_button(tool: Tool, prefix: str) -> None:
@@ -203,17 +225,17 @@ def _nav_button(tool: Tool, prefix: str) -> None:
 
 
 def topbar() -> None:
-    """Home link, main tools, menus and Clear all files."""
+    """Home link, main tools, menus and Clear all files. The menu keys change on every page, which closes them."""
     with st.container(key="topbar", horizontal=True, vertical_alignment="center", wrap=False):
         st.button("PDF Toolkit", key="go_home", type="tertiary", icon=":material/picture_as_pdf:",
                   on_click=go, args=(None,))
-        for slug in ("merge", "split", "compress"):
+        for slug in ("compress", "merge", "split"):
             _nav_button(BY_SLUG[slug], "nav_top")
-        with st.container(key="nav_top_convert", width="content"), st.popover("Convert PDF", type="tertiary"):
+        with st.container(key="nav_top_convert", width="content"), st.popover("Convert PDF", type="tertiary", key=k("menu_convert")):
             for tool in TOOLS:
                 if tool.category == "Convert PDF":
                     _nav_button(tool, "nav_convert")
-        with st.popover("All PDF tools", type="tertiary"):
+        with st.popover("All PDF tools", type="tertiary", key=k("menu_all")):
             for category in CATEGORIES:
                 st.caption(category)
                 for tool in TOOLS:
@@ -244,18 +266,27 @@ def home() -> None:
     with st.container(key="category"):
         chosen = st.pills("Category", ["All", *CATEGORIES], default="All", required=True,
                           label_visibility="collapsed", key="pick_category")
+    if chosen == "All":
+        activity.dashboard(
+            {t.slug: {"name": t.name, "text": t.description, "icon": t.icon, "css": _icon_class(t)}
+             for t in TOOLS if not missing(t.needs)}, ["compress"], DEFAULT_TOP, _open_from_browser)
+        st.markdown('<h2 class="grid-title">All tools</h2>', unsafe_allow_html=True)
     with st.container(key="grid"):
         for tool in TOOLS:
             if chosen in ("All", tool.category):
                 _card(tool)
 
 
+def _icon_class(tool: Tool) -> str:
+    label = "" if not tool.icon.isupper() else " label" if len(tool.icon) == 1 else " label long"
+    return f"tool-icon icon-{tool.slug}{label}"
+
+
 def _card(tool: Tool) -> None:
     lacking = missing(tool.needs)
-    label = "" if not tool.icon.isupper() else " label" if len(tool.icon) == 1 else " label long"
     # Only constants from tools/__init__.py go into this HTML, never user input.
     html = (
-        f'<span class="tool-icon icon-{tool.slug}{label}" aria-hidden="true">{tool.icon}</span>'
+        f'<span class="{_icon_class(tool)}" aria-hidden="true">{tool.icon}</span>'
         f'<p class="tool-name">{tool.name}</p><p class="tool-desc">{tool.description}</p>'
     )
     if lacking:

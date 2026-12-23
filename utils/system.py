@@ -5,8 +5,11 @@ import os
 import shutil
 import signal
 import subprocess
+import time
 from functools import lru_cache
 from pathlib import Path
+
+import streamlit as st
 
 from utils.errors import UserError
 
@@ -39,13 +42,21 @@ def run(cmd: list[str], tmp: Path, timeout: int) -> tuple[int, str]:
         cmd, cwd=tmp, env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
     )
+    deadline = time.monotonic() + timeout
     try:
-        out, _ = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise UserError(
-            f"This took longer than {timeout // 60} minutes and was stopped. "
-            "Try a smaller file, or split it first."
-        ) from None
+        while True:
+            try:
+                out, _ = proc.communicate(timeout=0.3)
+                break
+            except subprocess.TimeoutExpired:
+                if time.monotonic() > deadline:
+                    raise UserError(
+                        f"This took longer than {timeout // 60} minutes and was stopped. "
+                        "Try a smaller file, or split it first."
+                    ) from None
+                # Streamlit can only leave this page when the script touches it. Without this,
+                # clicking another tool would hang until the program is done.
+                st.session_state.get("tool")
     finally:
         if proc.poll() is None:
             os.killpg(proc.pid, signal.SIGKILL)
