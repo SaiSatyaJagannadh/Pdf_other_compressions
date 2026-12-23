@@ -304,3 +304,28 @@ def test_a_job_is_killed_when_the_user_leaves(monkeypatch, tmp_path):
     with pytest.raises(Leave):
         system.run(["sleep", "20"], tmp_path, 60)
     assert time.monotonic() - start < 3
+
+
+def test_compress_shows_the_real_size_of_every_level(app, monkeypatch):
+    from tools import compress
+    calls = []
+
+    def fake(data, preset, gray):
+        calls.append((preset, gray))
+        return data + b"\n" * {"Extreme": 10, "Recommended": 2000, "Low": 9000}[preset]
+
+    monkeypatch.setattr(compress, "compress_preset", fake)
+    monkeypatch.setattr("ui.missing", lambda needs: [])
+    monkeypatch.setattr("utils.system.missing", lambda needs: [])
+    login(app)
+    app.button(key="open_compress").click().run()
+    app.file_uploader[0].set_value([("a.pdf", make_pdf(1), "application/pdf")]).run()
+    assert [p for p, _ in calls] == list(compress.PRESETS)
+    assert len(app.session_state["work_levels"]) == 3
+    app.radio[0].set_value("Low").run()
+    result = result_of(app)
+    assert len(result.data) == app.session_state["work_levels"][next(
+        key for key in app.session_state["work_levels"] if key[1] == "Low")][0]
+    assert len(calls) == 3  # the measured result was reused
+    app.checkbox[0].check().run()
+    assert len(calls) == 6 and app.radio[0].value == "Low"

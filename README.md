@@ -9,6 +9,9 @@ A PDF web app built with Streamlit, with 32 tools: https://dj-pdf-tool-kit.strea
 - **Edit PDF:** Edit PDF, Sign PDF, Watermark, Page numbers, Crop PDF, Fill PDF forms, Edit metadata
 - **PDF Security:** Unlock PDF, Protect PDF, Compare PDF, Redact PDF
 
+Compress PDF shows the real size your file gets at every level before you choose one. Above 25 MB it asks
+first, because that means compressing the file three times.
+
 The home page shows your most used tools (Compress PDF is always first) and a history of what you did and
 when. The history is kept only in your own browser. It never contains files or file names, and the server
 has no copy, so another browser or device starts empty.

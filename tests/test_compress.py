@@ -37,6 +37,7 @@ def test_rasterize_keeps_page_count_and_size(pdf3):
 
 def test_summary():
     assert summary(4 * 1024**2, 1024**2) == "4.00 MB → 1.00 MB (75% smaller)"
+    assert summary(100_000, 99_900).endswith("(about the same)")
 
 
 @needs_gs

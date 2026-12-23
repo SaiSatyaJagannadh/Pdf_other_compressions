@@ -9,6 +9,7 @@ import streamlit as st
 import ui
 from utils import ghostscript, pdf
 from utils.files import human_size
+from utils.state import k
 
 PRESETS = {
     "Extreme": ("screen", 72, "Smallest file, lower image quality"),
@@ -17,6 +18,8 @@ PRESETS = {
 }
 # (dpi, JPEG quality), best quality first
 GS_STEPS = ((200, 80), (150, 70), (120, 60), (96, 50), (72, 40), (50, 30))
+# Up to this much is measured without asking, and the results are kept so choosing one is instant.
+AUTO_BYTES = 25 * 1024**2
 RASTER_STEPS = ((150, 60), (120, 50), (100, 45), (72, 35), (50, 25), (36, 20))
 
 Attempt = Callable[[], bytes]
@@ -93,7 +96,9 @@ def compress_to_target(
 
 def summary(before: int, after: int) -> str:
     """'4.00 MB → 1.00 MB (75% smaller)'."""
-    if after < before:
+    if before * 0.995 < after < before:
+        change = "about the same"
+    elif after < before:
         change = f"{(1 - after / before) * 100:.0f}% smaller"
     elif after == before:
         change = "already as small as this setting can make it"
@@ -102,31 +107,81 @@ def summary(before: int, after: int) -> str:
     return f"{human_size(before)} → {human_size(after)} ({change})"
 
 
+def _level(file: ui.Upload, preset: str, gray: bool, keep: bool) -> bytes:
+    """One file at one level. Remembers the size, and with `keep` the result as well."""
+    known = st.session_state.setdefault("work_levels", {})
+    _, data = known.get((file.id, preset, gray), (0, None))
+    if data is None:
+        data = compress_preset(file.data, preset, gray)
+        known[file.id, preset, gray] = (len(data), data if keep else None)
+    return data
+
+
+def _sizes(files: list[ui.Upload], gray: bool) -> dict[str, int]:
+    """Total size of the files for every level measured so far."""
+    known = st.session_state.get("work_levels", {})
+    return {p: sum(known[f.id, p, gray][0] for f in files)
+            for p in PRESETS if all((f.id, p, gray) in known for f in files)}
+
+
+def _forget_result() -> None:
+    st.session_state.pop("work_result", None)
+
+
+def _measure_next(files: list[ui.Upload], gray: bool, sizes: dict[str, int]) -> None:
+    """Measure one more level, then redraw. Any click interrupts this, and it goes on afterwards."""
+    waiting = [p for p in PRESETS if p not in sizes]
+    if not waiting:
+        return
+    small = sum(len(f.data) for f in files) <= AUTO_BYTES
+    if not small and not st.session_state.get("work_measure"):
+        if not st.button("Show the size for every level", icon=":material/straighten:", key="measure",
+                         width="stretch", help="Compresses your files at all three levels. This can take minutes."):
+            return
+        st.session_state["work_measure"] = True
+    with st.spinner(f"Checking the size for {waiting[0]}. You can already choose..."):
+        for file in files:
+            _level(file, waiting[0], gray, small)
+    st.rerun()
+
+
 def render() -> None:
     """Tool page."""
     files = ui.upload_pdfs()
     if not files:
         return
+    before = sum(len(f.data) for f in files)
     with ui.workspace(files):
+        # The checkbox is drawn below the levels, but its value is needed for their sizes.
+        sizes = _sizes(files, st.session_state.get(k("gray"), False))
         mode = st.radio(
-            "Compression level", [*PRESETS, "Target size"], index=1,
-            captions=[*(p[2] for p in PRESETS.values()), "Fit under a size you choose"],
+            f"Compression level (your file{'s are' if len(files) > 1 else ' is'} {human_size(before)} now)",
+            [*PRESETS, "Target size"], index=1, key=k("level"), on_change=_forget_result,
+            captions=[*(f"{text}  \n**{summary(before, sizes[p])}**" if p in sizes else text
+                        for p, (_, _, text) in PRESETS.items()), "Fit under a size you choose"],
         )
+        if len(sizes) == len(PRESETS) and sizes["Low"] <= sizes["Extreme"] * 1.05:
+            st.info("Every level gives about the same size here. Choose **Low** to keep the best quality.")
         target = 0
         if mode == "Target size":
             size_col, unit_col = st.columns([2, 1])
             amount = size_col.number_input("Maximum size", min_value=1.0, value=500.0, step=50.0)
             unit = unit_col.selectbox("Unit", ["KB", "MB"])
             target = int(amount * (1024 if unit == "KB" else 1024**2))
-        gray = st.checkbox("Convert to grayscale")
+        gray = st.checkbox("Convert to grayscale", key=k("gray"), on_change=_forget_result)
         status = st.empty()
 
         def job() -> ui.Result:
             notes: set[str] = set()
+            after: list[int] = []
+            queue = iter(files)  # ui.batch goes through the same files in the same order
 
             def shrink(data: bytes) -> bytes:
-                if mode != "Target size":
-                    return compress_preset(data, mode, gray)
+                small = _level(next(queue), mode, gray, before <= AUTO_BYTES) if mode != "Target size" else to_target(data)
+                after.append(len(small))
+                return small
+
+            def to_target(data: bytes) -> bytes:
                 small, fits, rasterized = compress_to_target(data, target, gray, status.caption)
                 if not fits:
                     notes.add(f"Could not reach {human_size(target)}. This is the smallest version.")
@@ -136,12 +191,9 @@ def render() -> None:
 
             result = ui.batch(files, shrink, "compressed")
             status.empty()
-            if len(files) == 1:
-                result.message = summary(len(files[0].data), len(result.data))
-            else:
-                result.message = f"{len(files)} files: " + summary(
-                    sum(len(f.data) for f in files), len(result.data))
+            result.message = f"{len(files)} files: " * (len(files) > 1) + summary(before, sum(after))
             result.warning = " ".join(sorted(notes))
             return result
 
         ui.process("Compress PDF", job, "Compressing. Large files can take a few minutes...")
+        _measure_next(files, gray, sizes)
