@@ -1,0 +1,38 @@
+"""Merge PDF."""
+from __future__ import annotations
+
+import io
+
+import streamlit as st
+from pypdf import PdfWriter
+
+import ui
+from utils import pdf
+from utils.files import output_name
+
+
+def merge(files: list[bytes]) -> bytes:
+    """Join PDFs in order, keeping bookmarks."""
+    writer = PdfWriter()
+    for data in files:
+        writer.append(io.BytesIO(data))
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+def _thumb(data: bytes) -> bytes:
+    with pdf.open_doc(data) as doc:
+        return pdf.thumbnail(doc, width=88)
+
+
+def render() -> None:
+    """Tool page."""
+    files = ui.upload(["pdf"], multiple=True)
+    if len(files) < 2:
+        st.info("Add at least two PDFs.")
+        return
+    ordered = ui.order_files(files, _thumb)
+    ui.process("Merge PDFs", lambda: ui.pdf_result(
+        merge([f.data for f in ordered]), output_name(ordered[0].name, "merged"),
+        f"{len(ordered)} files merged."))

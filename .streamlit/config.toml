@@ -1,0 +1,24 @@
+[server]
+maxUploadSize = 200
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Never show tracebacks in the page: they can contain file names or paths.
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[logger]
+level = "error"
+
+[theme]
+base = "light"
+primaryColor = "#D92D20"
+backgroundColor = "#F6F6F9"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#22232E"
+borderColor = "#D9DAE3"
+baseRadius = "0.6rem"
+buttonRadius = "0.6rem"

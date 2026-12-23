@@ -1,0 +1,7 @@
+ghostscript
+libreoffice-writer
+libreoffice-impress
+libreoffice-calc
+tesseract-ocr
+qpdf
+poppler-utils
