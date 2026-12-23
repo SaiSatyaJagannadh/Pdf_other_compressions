@@ -9,6 +9,10 @@ import streamlit as st
 
 from utils.state import clear_files
 
+# False = anyone with the link can use the tools. Set to True to bring the login back;
+# it then needs the [auth] secrets described in README.md.
+REQUIRE_LOGIN = False
+
 IDLE_SECONDS = 30 * 60
 MAX_FAILS = 5
 LOCK_SECONDS = 15 * 60
@@ -88,7 +92,10 @@ def watch_idle() -> None:
 
 
 def require_login() -> None:
-    """Stop the script here unless the user is logged in."""
+    """Stop the script here unless the user is logged in (or the login is switched off)."""
+    if not REQUIRE_LOGIN:
+        touch()  # idle tabs are still wiped by watch_idle()
+        return
     if st.session_state.get("user"):
         if not _expired():
             touch()

@@ -1,11 +1,14 @@
 # PDF Toolkit
 
-A private, single-user PDF web app built with Streamlit: compress, OCR, repair, merge, split,
+A PDF web app built with Streamlit: compress, OCR, repair, merge, split,
 organize, rotate, convert to and from images, Word and Office, extract text or images, page numbers,
 watermark, metadata, protect and unlock.
 
 Files are processed in memory or in a temporary folder that is deleted straight away. There is no
 database, no analytics and no external API.
+
+> **The login is currently switched off:** anyone with the app link can use the tools.
+> To turn it on, set `REQUIRE_LOGIN = True` in `auth.py`, push, and add the `[auth]` secrets below.
 
 ## 1. Test locally first
 

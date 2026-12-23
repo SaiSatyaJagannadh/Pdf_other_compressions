@@ -167,12 +167,14 @@ def topbar() -> None:
         st.space("stretch")
         st.button("Clear all files", key="clear_all", icon=":material/delete_sweep:",
                   on_click=clear_files)
-        st.button("Log out", key="logout", icon=":material/logout:", on_click=auth.logout)
+        if auth.REQUIRE_LOGIN:
+            st.button("Log out", key="logout", icon=":material/logout:",
+                      on_click=auth.logout)
 
 
 def home() -> None:
     """Grid of tool cards, grouped by category."""
-    st.title("Every PDF tool, in one private place", anchor=False)
+    st.title("Every PDF tool, in one place", anchor=False)
     st.caption(f":material/lock: {PRIVACY_NOTE}")
     for category in CATEGORIES:
         st.subheader(category, anchor=False)

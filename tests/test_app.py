@@ -4,6 +4,7 @@ import time
 
 import bcrypt
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import auth
@@ -14,6 +15,11 @@ from utils.system import missing
 
 PASSWORD = "test-only-password"
 HASH = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
+
+
+@pytest.fixture(autouse=True)
+def login_on(monkeypatch):
+    monkeypatch.setattr(auth, "REQUIRE_LOGIN", True)
 
 
 @pytest.fixture
@@ -61,6 +67,20 @@ def test_bad_secrets_are_explained_without_leaking(secrets, message):
     assert not at.exception and not at.text_input
     assert re.search(message, at.error[0].value)
     assert "my-plain-password" not in at.error[0].value
+
+
+def test_open_mode_shows_tools_without_login_and_still_wipes_idle_files(monkeypatch):
+    monkeypatch.setattr(auth, "REQUIRE_LOGIN", False)
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    assert not at.exception and not at.error
+    assert "open_merge" in keys(at) and "logout" not in keys(at)
+    at.button(key="open_rotate").click().run()
+    at.session_state["work_result"] = "x"
+    at.session_state["last_seen"] = time.time() - auth.IDLE_SECONDS - 1
+    # A timer tick is not activity: only a fresh session may start its clock.
+    monkeypatch.setattr(auth, "touch", lambda: st.session_state.setdefault("last_seen", time.time()))
+    at.run()
+    assert "work_result" not in at.session_state
 
 
 def test_lockout_after_five_failures_survives_a_new_session(app):
