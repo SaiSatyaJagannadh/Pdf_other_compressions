@@ -109,8 +109,10 @@ _BASE_CSS = """
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: .8rem; text-align: center;
 }
-[data-testid="stFileUploaderDropzone"] > * { flex: 0 0 auto !important; height: auto !important; }
-[data-testid="stFileUploaderDropzone"] button {
+[data-testid="stFileUploaderDropzone"] > * {
+  flex: 0 0 auto !important; height: auto !important; justify-content: center; text-align: center;
+}
+[data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"] {
   background: #D92D20; border-color: #D92D20; color: #fff; min-height: 3rem; padding: 0 1.6rem; font-weight: 700;
 }
 [data-testid="stFileUploaderDropzone"]:hover { border-color: #D92D20; background: #FFF8F7; }
@@ -137,7 +139,7 @@ _BASE_CSS = """
   [class*="st-key-card_"] { padding: .85rem; }
   .st-key-topbar { gap: .4rem; }
   .st-key-topbar button { padding-left: .6rem; padding-right: .6rem; }
-  .st-key-topbar [data-testid="stIconMaterial"] { display: none; }
+  .st-key-topbar .st-key-go_home button { padding-left: 0; }
   .st-key-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-testid="stFileUploaderDropzone"] { min-height: 160px; }
 }

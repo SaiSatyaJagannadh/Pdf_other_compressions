@@ -15,7 +15,9 @@ def merge(files: list[bytes]) -> bytes:
     """Join PDFs in order, keeping bookmarks."""
     writer = PdfWriter()
     for data in files:
-        writer.append(io.BytesIO(data))
+        # pypdf is strict about damaged files; a pass through qpdf cleans them up first.
+        with pdf.open_pike(data) as clean:
+            writer.append(io.BytesIO(pdf.save_pike(clean)))
     buf = io.BytesIO()
     writer.write(buf)
     return buf.getvalue()

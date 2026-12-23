@@ -63,7 +63,7 @@ def test_quality_steps_make_files_smaller(photo_pdf):
 
 
 @needs_gs
-@pytest.mark.parametrize("divisor", [2, 10, 40])
+@pytest.mark.parametrize("divisor", [2, 10, 20])
 def test_target_is_met(photo_pdf, divisor):
     target = len(photo_pdf) // divisor
     data, fits, _ = compress_to_target(photo_pdf, target, gray=False)

@@ -32,6 +32,19 @@ def test_merge_keeps_order(pdf3):
     assert page_texts(merge([make_pdf(1), pdf3])) == ["Page 1", "Page 1", "Page 2", "Page 3"]
 
 
+def test_merge_accepts_slightly_damaged_files(pdf3):
+    broken = pdf3[: pdf3.rindex(b"startxref")]
+    assert len(page_texts(merge([broken, pdf3]))) == 6
+
+
+def test_merge_keeps_bookmarks(pdf3):
+    with pymupdf.open(stream=pdf3) as doc:
+        doc.set_toc([[1, "Intro", 2]])
+        marked = doc.tobytes()
+    with pymupdf.open(stream=merge([pdf3, marked])) as doc:
+        assert [entry[1:3] for entry in doc.get_toc()] == [["Intro", 5]]
+
+
 def test_split(pdf3):
     assert [page_texts(p) for p in split(pdf3, [[0, 1], [2]])] == [["Page 1", "Page 2"], ["Page 3"]]
 
