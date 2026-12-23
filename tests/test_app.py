@@ -1,4 +1,5 @@
 """Login rules and every page, driven through Streamlit's own test runner."""
+import re
 import time
 
 import bcrypt
@@ -43,6 +44,23 @@ def test_login_shows_tools_and_logout_hides_them(app):
     assert {f"open_{t.slug}" for t in TOOLS if not missing(t.needs)} <= keys(app)
     app.button(key="logout").click().run()
     assert "logout" not in keys(app)
+
+
+@pytest.mark.parametrize("secrets, message", [
+    ({}, "No secrets|\\[auth\\]"),
+    ({"username": "me", "password_hash": HASH}, "\\[auth\\]"),
+    ({"auth": {"username": "me"}}, "password_hash"),
+    ({"auth": {"username": "me", "password_hash": "my-plain-password"}}, "not a real bcrypt hash"),
+    ({"auth": {"username": "me", "password_hash": "$2b$12$...long text..."}}, "not a real bcrypt hash"),
+])
+def test_bad_secrets_are_explained_without_leaking(secrets, message):
+    at = AppTest.from_file("../app.py", default_timeout=30)
+    for key, value in secrets.items():
+        at.secrets[key] = value
+    at.run()
+    assert not at.exception and not at.text_input
+    assert re.search(message, at.error[0].value)
+    assert "my-plain-password" not in at.error[0].value
 
 
 def test_lockout_after_five_failures_survives_a_new_session(app):

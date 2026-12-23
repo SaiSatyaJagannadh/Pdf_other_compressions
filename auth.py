@@ -21,15 +21,36 @@ def _attempts() -> dict[str, float]:
     return {"fails": 0, "locked_until": 0.0}
 
 
-def _credentials() -> tuple[str, bytes] | None:
-    """Username and bcrypt hash from st.secrets, or None when not configured."""
+def _credentials() -> tuple[tuple[str, bytes] | None, str]:
+    """((username, bcrypt hash), "") from st.secrets, or (None, what is wrong with them).
+
+    The explanation never contains a value from the secrets.
+    """
     try:
-        cfg = st.secrets["auth"]
-        username, hashed = str(cfg["username"]), str(cfg["password_hash"]).encode()
-        bcrypt.checkpw(b"probe", hashed)  # raises on a malformed hash
-        return username, hashed
-    except Exception:
-        return None
+        names = list(st.secrets)
+    except Exception as exc:
+        # Streamlit raises the same error type for "no file" and "cannot be parsed".
+        if "pars" in str(exc).lower():
+            return None, (
+                "The secrets are not valid TOML. Both values need straight double quotes, "
+                "and each entry must be on its own line."
+            )
+        return None, "No secrets were found. The Secrets box is empty or was not saved."
+    if "auth" not in names:
+        return None, "The secrets were found, but the first line `[auth]` is missing."
+    cfg = st.secrets["auth"]
+    for name in ("username", "password_hash"):
+        if not hasattr(cfg, "keys") or not str(cfg.get(name, "")).strip():
+            return None, f"`{name}` is missing or empty under `[auth]`."
+    username, hashed = str(cfg["username"]).strip(), str(cfg["password_hash"]).strip().encode()
+    try:
+        bcrypt.checkpw(b"probe", hashed)
+    except ValueError:
+        return None, (
+            "`password_hash` is not a real bcrypt hash. It must be the full 60-character text "
+            "starting with `$2b$` that the script printed, not your password or the example."
+        )
+    return (username, hashed), ""
 
 
 def _matches(username: str, password: str, expected: tuple[str, bytes]) -> bool:
@@ -82,10 +103,10 @@ def _login_page() -> None:
         st.title("PDF Toolkit", anchor=False)
         if message := st.session_state.pop("login_message", None):
             st.info(message)
-        expected = _credentials()
+        expected, problem = _credentials()
         if expected is None:
             st.error(
-                "Login is not set up. Run `python scripts/hash_password.py` and add its "
+                f"Login is not set up. {problem}\n\nRun `python scripts/hash_password.py` and add its "
                 "output to `.streamlit/secrets.toml` or to Settings > Secrets on Streamlit Cloud."
             )
             return
