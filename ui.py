@@ -63,6 +63,8 @@ _BASE_CSS = """
 [data-testid="stToolbarActions"] { display: none; }
 
 [data-testid="stHeaderActionElements"] { display: none; }
+/* Streamlit 1.69 loses a typed password when Tab moves to its "show password" button, so there is none. */
+[data-testid="stTextInput"] button { display: none; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { position: sticky; top: 0; z-index: 1000; margin-top: -1rem; }
 
 /* Navigation bar, full width */
