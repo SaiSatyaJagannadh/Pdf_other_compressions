@@ -50,9 +50,8 @@ class Result:
 
 # ---------------------------------------------------------------- styling
 
-@st.cache_data
 def _css() -> str:
-    """Stylesheet. Static, so safe to cache."""
+    """Stylesheet. Not cached: a cached copy survives a redeploy and hides style changes."""
     accents = "\n".join(f".icon-{t.slug} {{ background: {t.color}; }}" for t in TOOLS)
     return f"<style>{_BASE_CSS}{accents}</style>"
 
