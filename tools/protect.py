@@ -7,7 +7,6 @@ import streamlit as st
 import ui
 from utils import pdf
 from utils.errors import UserError
-from utils.files import output_name
 from utils.state import k
 
 
@@ -19,21 +18,22 @@ def protect(data: bytes, password: str) -> bytes:
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf()
-    if file is None:
+    files = ui.upload_pdfs()
+    if not files:
         return
-    password = st.text_input("Password", type="password", key=k("password"), autocomplete="new-password")
-    repeat = st.text_input("Repeat password", type="password", key=k("password2"),
-                           autocomplete="new-password")
+    with ui.workspace(files):
+        password = st.text_input("Password", type="password", key=k("password"), autocomplete="new-password")
+        repeat = st.text_input("Repeat password", type="password", key=k("password2"),
+                               autocomplete="new-password")
 
-    def job() -> ui.Result:
-        if not password:
-            raise UserError("Enter a password.")
-        if password != repeat:
-            raise UserError("The passwords do not match.")
-        if len(password.encode()) > 127:
-            raise UserError("PDF passwords can be at most 127 bytes long.")
-        return ui.Result(protect(file.data, password), output_name(file.name, "protected"),
-                         message="Your PDF is encrypted. Keep the password safe: it cannot be recovered.")
+        def job() -> ui.Result:
+            if not password:
+                raise UserError("Enter a password.")
+            if password != repeat:
+                raise UserError("The passwords do not match.")
+            if len(password.encode()) > 127:
+                raise UserError("PDF passwords can be at most 127 bytes long.")
+            return ui.batch(files, lambda data: protect(data, password), "protected",
+                            "Encrypted. Keep the password safe: it cannot be recovered.", preview=False)
 
-    ui.process("Protect PDF", job)
+        ui.process("Protect PDF", job)

@@ -31,7 +31,8 @@ def render() -> None:
     file = ui.upload_pdf(allow_locked=True)
     if file is None:
         return
-    password = st.text_input("Password of this PDF", type="password", key=k("password"),
-                             autocomplete="off")
-    ui.process("Unlock PDF", lambda: ui.pdf_result(
-        unlock(file.data, password), output_name(file.name, "unlocked"), "The password was removed."))
+    with ui.workspace([file]):
+        password = st.text_input("Password of this PDF", type="password", key=k("password"),
+                                 autocomplete="off")
+        ui.process("Unlock PDF", lambda: ui.pdf_result(
+            unlock(file.data, password), output_name(file.name, "unlocked"), "The password was removed."))

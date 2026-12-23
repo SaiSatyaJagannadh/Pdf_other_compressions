@@ -7,7 +7,6 @@ import streamlit as st
 
 import ui
 from utils.errors import BAD_PDF, ENCRYPTED, UserError
-from utils.files import output_name
 from utils.system import find, run
 from utils.temp import temp_dir
 
@@ -42,14 +41,14 @@ def ocr(data: bytes, language: str = "eng", mode: str = "--skip-text", deskew: b
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf()
-    if file is None:
+    files = ui.upload_pdfs()
+    if not files:
         return
-    options = languages()
-    language = st.selectbox("Language", options) if len(options) > 1 else options[0]
-    mode = st.radio("Pages to read", list(MODES))
-    deskew = st.checkbox("Straighten crooked scans")
-    ui.process("Run OCR", lambda: ui.pdf_result(
-        ocr(file.data, language, MODES[mode], deskew), output_name(file.name, "ocr"),
-        "Your PDF is now searchable."),
-        "Reading the text. Expect several seconds per page...")
+    with ui.workspace(files):
+        options = languages()
+        language = st.selectbox("Language", options) if len(options) > 1 else options[0]
+        mode = st.radio("Pages to read", list(MODES))
+        deskew = st.checkbox("Straighten crooked scans")
+        ui.process("Run OCR", lambda: ui.batch(
+            files, lambda data: ocr(data, language, MODES[mode], deskew), "ocr", "Your PDF is now searchable."),
+            "Reading the text. Expect several seconds per page...")

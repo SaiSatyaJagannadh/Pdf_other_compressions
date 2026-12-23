@@ -73,10 +73,12 @@ def render() -> None:
     files = ui.upload(["jpg", "jpeg", "png"], multiple=True)
     if not files:
         return
-    ordered = ui.order_files(files, _thumb)
-    left, right = st.columns(2)
-    size = left.selectbox("Page size", list(SIZES))
-    margin = right.selectbox("Margin", list(MARGINS))
-    ui.process("Create PDF", lambda: ui.pdf_result(
-        images_to_pdf([f.data for f in ordered], SIZES[size], MARGINS[margin]),
-        output_name(ordered[0].name, "images" if len(ordered) > 1 else "")))
+    left, right = ui.split_view()
+    with left:
+        ordered = ui.order_files(files, _thumb)
+    with right:
+        size = st.selectbox("Page size", list(SIZES))
+        margin = st.selectbox("Margin", list(MARGINS))
+        ui.process("Convert to PDF", lambda: ui.pdf_result(
+            images_to_pdf([f.data for f in ordered], SIZES[size], MARGINS[margin]),
+            output_name(ordered[0].name, "images" if len(ordered) > 1 else "")))

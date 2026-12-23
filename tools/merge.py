@@ -31,10 +31,16 @@ def _thumb(data: bytes) -> bytes:
 def render() -> None:
     """Tool page."""
     files = ui.upload(["pdf"], multiple=True)
-    if len(files) < 2:
-        st.info("Add at least two PDFs.")
+    if not files:
         return
-    ordered = ui.order_files(files, _thumb)
-    ui.process("Merge PDFs", lambda: ui.pdf_result(
-        merge([f.data for f in ordered]), output_name(ordered[0].name, "merged"),
-        f"{len(ordered)} files merged."))
+    if len(files) < 2:
+        st.info("Add at least one more PDF.")
+        return
+    left, right = ui.split_view()
+    with left:
+        ordered = ui.order_files(files, _thumb)
+    with right:
+        st.markdown("Use the arrows to set the order. The first file comes first.")
+        ui.process("Merge PDFs", lambda: ui.pdf_result(
+            merge([f.data for f in ordered]), output_name(ordered[0].name, "merged"),
+            f"{len(ordered)} files merged."))

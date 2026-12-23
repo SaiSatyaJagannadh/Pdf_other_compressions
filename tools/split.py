@@ -27,23 +27,24 @@ def render() -> None:
     file = ui.upload_pdf()
     if file is None:
         return
-    with pdf.open_doc(file.data) as doc:
-        count = doc.page_count
-    mode = st.radio("How to split", MODES, horizontal=True)
-    text, n = "", 1
-    if mode == MODES[0]:
-        text = st.text_input("Page ranges", placeholder="1-3,5,7-9",
-                             help="Each part between commas becomes its own file.")
-    elif mode == MODES[1]:
-        n = st.number_input("Pages per file", min_value=1, max_value=count, value=1)
+    with ui.workspace([file]):
+        with pdf.open_doc(file.data) as doc:
+            count = doc.page_count
+        mode = st.radio("How to split", MODES, horizontal=True)
+        text, n = "", 1
+        if mode == MODES[0]:
+            text = st.text_input("Page ranges", placeholder="1-3,5,7-9",
+                                 help="Each part between commas becomes its own file.")
+        elif mode == MODES[1]:
+            n = st.number_input("Pages per file", min_value=1, max_value=count, value=1)
 
-    def job() -> ui.Result:
-        groups = parse_groups(text, count) if mode == MODES[0] else every_n(count, int(n))
-        parts = split(file.data, groups)
-        if len(parts) == 1:
-            return ui.pdf_result(parts[0], output_name(file.name, _label(groups[0])))
-        names = (f"{i:03d}_{output_name(file.name, _label(g))}" for i, g in enumerate(groups, 1))
-        return ui.Result(zip_files(zip(names, parts)), output_name(file.name, "split", "zip"),
-                         "application/zip", f"Split into {len(parts)} files.")
+        def job() -> ui.Result:
+            groups = parse_groups(text, count) if mode == MODES[0] else every_n(count, int(n))
+            parts = split(file.data, groups)
+            if len(parts) == 1:
+                return ui.pdf_result(parts[0], output_name(file.name, _label(groups[0])))
+            names = (f"{i:03d}_{output_name(file.name, _label(g))}" for i, g in enumerate(groups, 1))
+            return ui.Result(zip_files(zip(names, parts)), output_name(file.name, "split", "zip"),
+                             "application/zip", f"Split into {len(parts)} files.")
 
-    ui.process("Split PDF", job)
+        ui.process("Split PDF", job)

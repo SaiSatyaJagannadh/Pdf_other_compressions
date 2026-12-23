@@ -82,3 +82,15 @@ def build(src: pikepdf.Pdf, pages: Iterable[tuple[int, int]]) -> bytes:
         if angle % 360:
             out.pages[-1].rotate(angle % 360, relative=True)
     return save_pike(out)
+
+
+def find_tables(page: pymupdf.Page) -> list[tuple[pymupdf.Rect, list[list[str]]]]:
+    """Tables as (position, rows), without the empty rows and columns that double borders produce."""
+    found = []
+    for table in page.find_tables().tables:
+        rows = [[(cell or "").strip() for cell in row] for row in table.extract()]
+        rows = [row for row in rows if any(row)]
+        keep = [i for i in range(max(map(len, rows), default=0)) if any(i < len(r) and r[i] for r in rows)]
+        if keep:
+            found.append((pymupdf.Rect(table.bbox), [[r[i] if i < len(r) else "" for i in keep] for r in rows]))
+    return found

@@ -8,7 +8,7 @@ import streamlit as st
 
 import ui
 from utils import ghostscript, pdf
-from utils.files import human_size, output_name
+from utils.files import human_size
 
 PRESETS = {
     "Extreme": ("screen", 72, "Smallest file, lower image quality"),
@@ -104,34 +104,44 @@ def summary(before: int, after: int) -> str:
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf()
-    if file is None:
+    files = ui.upload_pdfs()
+    if not files:
         return
-    mode = st.radio(
-        "Compression level", [*PRESETS, "Target size"], index=1,
-        captions=[*(p[2] for p in PRESETS.values()), "Fit under a size you choose"],
-    )
-    target = 0
-    if mode == "Target size":
-        size_col, unit_col = st.columns([2, 1])
-        amount = size_col.number_input("Maximum size", min_value=1.0, value=500.0, step=50.0)
-        unit = unit_col.selectbox("Unit", ["KB", "MB"])
-        target = int(amount * (1024 if unit == "KB" else 1024**2))
-    gray = st.checkbox("Convert to grayscale")
-    status = st.empty()
-
-    def job() -> ui.Result:
-        warning = ""
+    with ui.workspace(files):
+        mode = st.radio(
+            "Compression level", [*PRESETS, "Target size"], index=1,
+            captions=[*(p[2] for p in PRESETS.values()), "Fit under a size you choose"],
+        )
+        target = 0
         if mode == "Target size":
-            data, fits, rasterized = compress_to_target(file.data, target, gray, status.caption)
-            status.empty()
-            if rasterized:
-                warning = "To get this small, pages were turned into images. Text can no longer be selected."
-            if not fits:
-                warning = f"Could not reach {human_size(target)}. This is the smallest version. {warning}"
-        else:
-            data = compress_preset(file.data, mode, gray)
-        return ui.pdf_result(data, output_name(file.name, "compressed"),
-                             summary(len(file.data), len(data)), warning.strip())
+            size_col, unit_col = st.columns([2, 1])
+            amount = size_col.number_input("Maximum size", min_value=1.0, value=500.0, step=50.0)
+            unit = unit_col.selectbox("Unit", ["KB", "MB"])
+            target = int(amount * (1024 if unit == "KB" else 1024**2))
+        gray = st.checkbox("Convert to grayscale")
+        status = st.empty()
 
-    ui.process("Compress PDF", job, "Compressing. Large files can take a few minutes...")
+        def job() -> ui.Result:
+            notes: set[str] = set()
+
+            def shrink(data: bytes) -> bytes:
+                if mode != "Target size":
+                    return compress_preset(data, mode, gray)
+                small, fits, rasterized = compress_to_target(data, target, gray, status.caption)
+                if not fits:
+                    notes.add(f"Could not reach {human_size(target)}. This is the smallest version.")
+                if rasterized:
+                    notes.add("To get this small, pages were turned into images. Text can no longer be selected.")
+                return small
+
+            result = ui.batch(files, shrink, "compressed")
+            status.empty()
+            if len(files) == 1:
+                result.message = summary(len(files[0].data), len(result.data))
+            else:
+                result.message = f"{len(files)} files: " + summary(
+                    sum(len(f.data) for f in files), len(result.data))
+            result.warning = " ".join(sorted(notes))
+            return result
+
+        ui.process("Compress PDF", job, "Compressing. Large files can take a few minutes...")

@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 import ui
 from utils import pdf
 from utils.errors import UserError
-from utils.files import looks_like, output_name
+from utils.files import looks_like
 from utils.stamp import stamp_image, stamp_text
 from utils.state import clear_work, k
 
@@ -61,36 +61,35 @@ def image_watermark(
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf()
-    if file is None:
+    files = ui.upload_pdfs()
+    if not files:
         return
-    kind = st.radio("Watermark", ["Text", "Image"], horizontal=True)
-    text, picture, size, color, scale = "", None, 60, "#D92D20", 40
-    if kind == "Text":
-        text = st.text_input("Text", value="CONFIDENTIAL", key=k("watermark_text"), max_chars=100)
-        a, b = st.columns(2)
-        size = a.number_input("Font size", 8, 200, 60)
-        color = b.color_picker("Color", color)
-    else:
-        picture = st.file_uploader("Watermark image", ["png", "jpg", "jpeg"], key=k("watermark_image"),
-                                   max_upload_size=20, on_change=clear_work)
-        scale = st.slider("Width (% of page)", 5, 100, scale)
-    position = st.selectbox("Position", POSITIONS)
-    a, b = st.columns(2)
-    opacity = a.slider("Opacity (%)", 5, 100, 30) / 100
-    angle = b.slider("Rotation (degrees, counter-clockwise)", -180, 180, 45 if kind == "Text" else 0,
-                     key=f"angle_{kind}")
-
-    def job() -> ui.Result:
+    with ui.workspace(files):
+        kind = st.radio("Watermark", ["Text", "Image"], horizontal=True)
+        text, picture, size, color, scale = "", None, 60, "#D92D20", 40
         if kind == "Text":
-            data = text_watermark(file.data, text, position, size, angle, opacity, color)
+            text = st.text_input("Text", value="CONFIDENTIAL", key=k("watermark_text"), max_chars=100)
+            a, b = st.columns(2)
+            size = a.number_input("Font size", 8, 200, 60)
+            color = b.color_picker("Color", color)
         else:
+            picture = st.file_uploader("Watermark image", ["png", "jpg", "jpeg"], key=k("watermark_image"),
+                                       max_upload_size=20, on_change=clear_work)
+            scale = st.slider("Width (% of page)", 5, 100, scale)
+        position = st.selectbox("Position", POSITIONS)
+        a, b = st.columns(2)
+        opacity = a.slider("Opacity (%)", 5, 100, 30) / 100
+        angle = b.slider("Rotation (degrees)", -180, 180, 45 if kind == "Text" else 0,
+                         key=f"angle_{kind}")
+
+        def stamp(data: bytes) -> bytes:
+            if kind == "Text":
+                return text_watermark(data, text, position, size, angle, opacity, color)
             if picture is None:
                 raise UserError("Add a watermark image first.")
             raw = picture.getvalue()
             if not (looks_like(raw, "png") or looks_like(raw, "jpg")):
                 raise UserError("The watermark is not a valid JPG or PNG image.")
-            data = image_watermark(file.data, raw, position, scale / 100, angle, opacity)
-        return ui.pdf_result(data, output_name(file.name, "watermarked"))
+            return image_watermark(data, raw, position, scale / 100, angle, opacity)
 
-    ui.process("Add watermark", job)
+        ui.process("Add watermark", lambda: ui.batch(files, stamp, "watermarked"))

@@ -5,7 +5,6 @@ import streamlit as st
 
 import ui
 from utils import pdf
-from utils.files import output_name
 from utils.stamp import stamp_text
 
 POSITIONS = ["Bottom center", "Bottom right", "Bottom left", "Top center", "Top right", "Top left"]
@@ -21,12 +20,13 @@ def add_numbers(data: bytes, position: str, size: float, start: int) -> bytes:
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf()
-    if file is None:
+    files = ui.upload_pdfs()
+    if not files:
         return
-    a, b, c = st.columns(3)
-    position = a.selectbox("Position", POSITIONS)
-    size = b.number_input("Font size", 6, 72, 12)
-    start = c.number_input("Start number", 0, 100_000, 1)
-    ui.process("Add page numbers", lambda: ui.pdf_result(
-        add_numbers(file.data, position, size, int(start)), output_name(file.name, "numbered")))
+    with ui.workspace(files):
+        position = st.selectbox("Position", POSITIONS)
+        a, b = st.columns(2)
+        size = a.number_input("Font size", 6, 72, 12)
+        start = b.number_input("Start number", 0, 100_000, 1)
+        ui.process("Add page numbers", lambda: ui.batch(
+            files, lambda data: add_numbers(data, position, size, int(start)), "numbered"))

@@ -1,4 +1,4 @@
-"""PDF Toolkit: login gate, home grid and routing."""
+"""PDF Toolkit: optional login gate, home grid and routing."""
 from __future__ import annotations
 
 import threading
@@ -19,37 +19,34 @@ from utils.system import missing
 @st.cache_resource
 def _engine_lock() -> threading.RLock:
     """MuPDF is not thread-safe, and memory is tight."""
-    # ponytail: one job at a time for the whole app. Fine for one user.
+    # ponytail: one job at a time for the whole app. Move jobs to worker processes if visitors queue up.
     return threading.RLock()
 
 
 def open_tool(slug: str) -> None:
     """Render one tool. Errors become messages, never a crash."""
     tool = BY_SLUG[slug]
-    st.button("All tools", key="back", icon=":material/arrow_back:", type="tertiary",
-              on_click=ui.go, args=(None,))
-    st.title(tool.name, anchor=False)
-    st.markdown(tool.description)
+    ui.heading(tool.name, tool.description)
     if lacking := missing(tool.needs):
         st.error(f"This tool is unavailable. Not installed on this server: {', '.join(lacking)}.")
         return
     try:
         with _engine_lock():
-            import_module(f"tools.{slug}").render()
+            import_module(tool.path).render()
     except UserError as exc:
         st.error(str(exc))
-        return
     except Exception as exc:
         ui.report(exc)
-        return
-    ui.show_result()
 
 
 ui.inject_css()
 auth.require_login()
 auth.watch_idle()
+if "tool" not in st.session_state:  # a shared link such as ?tool=merge
+    st.session_state["tool"] = st.query_params.get("tool")
 ui.topbar()
-if st.session_state.get("tool") in BY_SLUG:
+if st.session_state["tool"] in BY_SLUG:
     open_tool(st.session_state["tool"])
 else:
     ui.home()
+ui.footer()

@@ -8,7 +8,6 @@ import pikepdf
 import ui
 from utils import pdf
 from utils.errors import ENCRYPTED, UserError
-from utils.files import output_name
 
 
 def repair(data: bytes) -> tuple[bytes, int]:
@@ -34,13 +33,14 @@ def repair(data: bytes) -> tuple[bytes, int]:
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf(check=False)
-    if file is None:
+    files = ui.upload(["pdf"], multiple=True, check=False)
+    if not files:
         return
+    with ui.workspace(files):
 
-    def job() -> ui.Result:
-        data, pages = repair(file.data)
-        return ui.pdf_result(data, output_name(file.name, "repaired"), f"Recovered {pages} page(s).",
-                             "Check that nothing is missing: badly damaged pages may be blank or lost.")
+        def job() -> ui.Result:
+            result = ui.batch(files, lambda data: repair(data)[0], "repaired")
+            result.warning = "Check that nothing is missing: badly damaged pages may be blank or lost."
+            return result
 
-    ui.process("Repair PDF", job)
+        ui.process("Repair PDF", job)

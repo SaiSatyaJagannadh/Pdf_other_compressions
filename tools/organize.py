@@ -65,43 +65,49 @@ def render() -> None:
     file = ui.upload_pdf()
     if file is None:
         return
+    left, right = ui.split_view()
     with pdf.open_doc(file.data) as doc:
         count = doc.page_count
         pages = st.session_state.setdefault(
             "work_pages", [{"src": i, "angle": 0, "picked": 0} for i in range(count)])
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            st.text_input("Type a page order (optional)", placeholder="3,1,2,5-9", key=k("order_text"),
-                          help="Uses the original page numbers. Pages you leave out are removed.")
+        with left:
+            if not pages:
+                st.warning("You deleted every page. Use Reset to start again.")
+            views = max(len(pages) - 1, 0) // PER_VIEW + 1
+            view = 1
+            if views > 1:
+                view = int(st.number_input(f"Thumbnail screen (1 to {views})", 1, views, 1))
+            thumbs: dict[tuple[int, int], bytes] = st.session_state.setdefault("work_thumbs", {})
+            with st.container(key="pages"):
+                for pos in range((view - 1) * PER_VIEW, min(view * PER_VIEW, len(pages))):
+                    _thumb_card(doc, pages, pos, thumbs)
+
+    with right:
+        st.text_input("Type a page order (optional)", placeholder="3,1,2,5-9", key=k("order_text"),
+                      help="Uses the original page numbers. Pages you leave out are removed.")
+        with st.container(horizontal=True):
             st.button("Apply order", on_click=_reorder, args=(count,))
             st.button("Reset", icon=":material/restart_alt:", on_click=_reset)
         if error := st.session_state.get("work_order_error"):
             st.error(error)
-        if not pages:
-            st.warning("You deleted every page. Use Reset to start again.")
-            return
-        views = (len(pages) - 1) // PER_VIEW + 1
-        view = 1
-        if views > 1:
-            view = int(st.number_input(f"Thumbnail screen (1 to {views})", 1, views, 1))
-        thumbs: dict[tuple[int, int], bytes] = st.session_state.setdefault("work_thumbs", {})
-        with st.container(key="pages"):
-            for pos in range((view - 1) * PER_VIEW, min(view * PER_VIEW, len(pages))):
-                _thumb_card(doc, pages, pos, thumbs)
+        picked = [p for p in pages if p["picked"]]
+        choice = "All pages"
+        if picked:
+            choice = st.radio("Save", [choice, f"Only the {len(picked)} ticked page(s)"])
+        else:
+            st.caption("Tick pages to extract only those.")
+        extracting = choice.startswith("Only")
 
-    picked = [p for p in pages if p["picked"]]
-    choice = "All pages shown above"
-    if picked:
-        choice = st.radio("Save", [choice, f"Only the {len(picked)} ticked page(s)"], horizontal=True)
-    extracting = choice.startswith("Only")
+        def job() -> ui.Result:
+            chosen = picked if extracting else pages
+            if not chosen:
+                raise UserError("There are no pages left to save. Use Reset to start again.")
+            with pdf.open_pike(file.data) as src:
+                data = pdf.build(src, ((p["src"], p["angle"]) for p in chosen))
+            return ui.pdf_result(data, output_name(file.name, "extracted" if extracting else "organized"),
+                                 f"Saved {len(chosen)} page(s).")
 
-    def job() -> ui.Result:
-        chosen = picked if extracting else pages
-        with pdf.open_pike(file.data) as src:
-            data = pdf.build(src, ((p["src"], p["angle"]) for p in chosen))
-        return ui.pdf_result(data, output_name(file.name, "extracted" if extracting else "organized"),
-                             f"Saved {len(chosen)} page(s).")
-
-    ui.process("Save PDF", job)
+        ui.process("Save PDF", job)
 
 
 def _thumb_card(doc, pages: list[dict[str, int]], pos: int, thumbs: dict) -> None:

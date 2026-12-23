@@ -24,13 +24,14 @@ def render() -> None:
     file = ui.upload_pdf()
     if file is None:
         return
-    with pdf.open_doc(file.data) as doc:
-        current = doc.metadata
-    mode = st.radio("Action", ["Edit", "Remove all metadata"], horizontal=True)
-    values = None
-    if mode == "Edit":
-        values = {
-            f: st.text_input(f.capitalize(), current.get(f) or "", key=k(f"{f}_{file.id}")) for f in FIELDS
-        }
-    ui.process("Save metadata" if values is not None else "Remove metadata", lambda: ui.pdf_result(
-        write_metadata(file.data, values), output_name(file.name, "metadata" if values is not None else "clean")))
+    with ui.workspace([file]):
+        with pdf.open_doc(file.data) as doc:
+            current = doc.metadata
+        mode = st.radio("Action", ["Edit", "Remove all metadata"], horizontal=True)
+        values = None
+        if mode == "Edit":
+            values = {
+                f: st.text_input(f.capitalize(), current.get(f) or "", key=k(f"{f}_{file.id}")) for f in FIELDS
+            }
+        ui.process("Save metadata" if values is not None else "Remove metadata", lambda: ui.pdf_result(
+            write_metadata(file.data, values), output_name(file.name, "metadata" if values is not None else "clean")))

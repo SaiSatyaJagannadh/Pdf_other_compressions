@@ -37,6 +37,8 @@ def looks_like(data: bytes, ext: str) -> bool:
         return data[:8] == b"\x89PNG\r\n\x1a\n"
     if ext in ("doc", "ppt", "xls"):
         return data[:8] == _OLE
+    if ext in ("html", "htm"):
+        return b"<" in data and b"\x00" not in data[:1024]
     if ext in _OOXML_FOLDER:
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as zf:

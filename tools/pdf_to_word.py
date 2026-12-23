@@ -31,14 +31,15 @@ def render() -> None:
     file = ui.upload_pdf()
     if file is None:
         return
+    with ui.workspace([file]):
 
-    def job() -> ui.Result:
-        with pdf.open_doc(file.data) as doc:
-            has_text = any(page.get_text().strip() for page in doc)
-            preview = pdf.thumbnail(doc)
-        warning = "" if has_text else (
-            "This PDF looks scanned, so the Word file contains pictures. Run OCR PDF first to get text.")
-        return ui.Result(to_docx(file.data), output_name(file.name, "", "docx"), DOCX,
-                         "Your Word file is ready.", warning, preview)
+        def job() -> ui.Result:
+            with pdf.open_doc(file.data) as doc:
+                has_text = any(page.get_text().strip() for page in doc)
+                preview = pdf.thumbnail(doc)
+            warning = "" if has_text else (
+                "This PDF looks scanned, so the Word file contains pictures. Run OCR PDF first to get text.")
+            return ui.Result(to_docx(file.data), output_name(file.name, "", "docx"), DOCX,
+                             "Your Word file is ready.", warning, preview)
 
-    ui.process("Convert to Word", job, "Converting. Complex layouts can take a few minutes...")
+        ui.process("Convert to Word", job, "Converting. Complex layouts can take a few minutes...")

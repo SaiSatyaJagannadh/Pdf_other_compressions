@@ -5,7 +5,6 @@ import streamlit as st
 
 import ui
 from utils import pdf
-from utils.files import output_name
 from utils.ranges import parse_pages
 
 
@@ -19,16 +18,21 @@ def rotate(data: bytes, angle: int, pages: list[int] | None = None) -> bytes:
 
 def render() -> None:
     """Tool page."""
-    file = ui.upload_pdf()
-    if file is None:
+    files = ui.upload_pdfs()
+    if not files:
         return
-    with pdf.open_doc(file.data) as doc:
-        count = doc.page_count
-    angle = st.radio("Turn clockwise by", [90, 180, 270], format_func=lambda a: f"{a}°", horizontal=True)
-    scope = st.radio("Pages", ["All pages", "Selected pages"], horizontal=True)
-    text = ""
-    if scope == "Selected pages":
-        text = st.text_input("Pages to rotate", placeholder="1-3,5")
-    ui.process("Rotate PDF", lambda: ui.pdf_result(
-        rotate(file.data, angle, parse_pages(text, count) if scope == "Selected pages" else None),
-        output_name(file.name, "rotated")))
+    with ui.workspace(files):
+        angle = st.radio("Turn clockwise by", [90, 180, 270], format_func=lambda a: f"{a}°", horizontal=True)
+        scope = st.radio("Pages", ["All pages", "Selected pages"], horizontal=True)
+        text = ""
+        if scope == "Selected pages":
+            text = st.text_input("Pages to rotate", placeholder="1-3,5")
+
+        def turn(data: bytes) -> bytes:
+            if scope == "All pages":
+                return rotate(data, angle)
+            with pdf.open_doc(data) as doc:
+                pages = parse_pages(text, doc.page_count)
+            return rotate(data, angle, pages)
+
+        ui.process("Rotate PDF", lambda: ui.batch(files, turn, "rotated"))

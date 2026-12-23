@@ -35,19 +35,20 @@ def render() -> None:
     file = ui.upload_pdf()
     if file is None:
         return
-    mode = st.radio("What to extract", ["Text", "Images"], horizontal=True)
+    with ui.workspace([file]):
+        mode = st.radio("What to extract", ["Text", "Images"], horizontal=True)
 
-    def job() -> ui.Result:
-        if mode == "Text":
-            text = extract_text(file.data)
-            if not text:
-                raise UserError("No text found. If this is a scan, use OCR PDF first.")
-            return ui.Result(text.encode(), output_name(file.name, "text", "txt"), "text/plain",
-                             "Your text file is ready.")
-        images = extract_images(file.data)
-        if not images:
-            raise UserError("This PDF has no embedded images. Use PDF to JPG / PNG to save whole pages.")
-        return ui.Result(zip_files(images), output_name(file.name, "images", "zip"),
-                         "application/zip", f"Found {len(images)} image(s).")
+        def job() -> ui.Result:
+            if mode == "Text":
+                text = extract_text(file.data)
+                if not text:
+                    raise UserError("No text found. If this is a scan, use OCR PDF first.")
+                return ui.Result(text.encode(), output_name(file.name, "text", "txt"), "text/plain",
+                                 "Your text file is ready.")
+            images = extract_images(file.data)
+            if not images:
+                raise UserError("This PDF has no embedded images. Use PDF to JPG / PNG to save whole pages.")
+            return ui.Result(zip_files(images), output_name(file.name, "images", "zip"),
+                             "application/zip", f"Found {len(images)} image(s).")
 
-    ui.process("Extract", job)
+        ui.process("Extract", job)
