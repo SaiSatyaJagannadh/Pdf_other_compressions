@@ -1,8 +1,16 @@
 # PDF Toolkit
 
-A PDF web app built with Streamlit: compress, OCR, repair, merge, split,
-organize, rotate, convert to and from images, Word and Office, extract text or images, page numbers,
-watermark, metadata, protect and unlock.
+A PDF web app built with Streamlit, with 32 tools: https://dj-pdf-tool-kit.streamlit.app
+
+- **Workflows:** Create a workflow
+- **Organize PDF:** Merge PDF, Split PDF, Rotate PDF, Organize PDF, Scan to PDF
+- **Optimize PDF:** Compress PDF, Repair PDF, OCR PDF
+- **Convert PDF:** PDF to Word, PDF to PowerPoint, PDF to Excel, Word to PDF, PowerPoint to PDF, Excel to PDF, PDF to JPG, JPG to PDF, HTML to PDF, PDF to PDF/A, PDF to Markdown, Extract text or images
+- **Edit PDF:** Edit PDF, Sign PDF, Watermark, Page numbers, Crop PDF, Fill PDF forms, Edit metadata
+- **PDF Security:** Unlock PDF, Protect PDF, Compare PDF, Redact PDF
+
+Many tools accept several files at once and return a ZIP. After each result you can continue straight
+to another tool. Every tool has its own link, for example `?tool=merge`.
 
 Files are processed in memory or in a temporary folder that is deleted straight away. There is no
 database, no analytics and no external API.
@@ -99,7 +107,11 @@ One job runs at a time, so a second tab waits for the first.
   images, which makes text unselectable. The app tells you when this happens.
 - To add OCR languages, add packages such as `tesseract-ocr-hin` or `tesseract-ocr-tel` to
   `packages.txt`. A language picker then appears.
-- PDF to Word works best on simple layouts. Scans need OCR first.
+- PDF to Word, Excel, PowerPoint and Markdown work best on simple layouts. Scans need OCR first.
+- HTML to PDF takes a file or pasted code. It does not open web addresses, so nobody can use the app to
+  reach other servers. AI summaries and translation are left out because they need an external service.
+- Sign PDF adds a picture of a signature, not a certificate-based digital signature.
+- Redact PDF deletes the content. Crop and the "Cover" item in Edit PDF only hide it.
 - Text watermarks support Latin letters. Use an image watermark for other scripts.
 
 ## Structure
@@ -107,5 +119,6 @@ One job runs at a time, so a second tab waits for the first.
 ```
 app.py      login gate and routing        tools/    one module per tool, each with render()
 auth.py     login, lockout, timeout       utils/    temp files, Ghostscript, ranges, ZIP, PDF helpers
-ui.py       CSS, cards, upload/download   tests/    pytest suite
+ui.py      design, upload, download      tests/    pytest suite
+canvas.py  draw boxes and signatures
 ```
